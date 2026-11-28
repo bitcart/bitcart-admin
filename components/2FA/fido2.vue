@@ -91,6 +91,9 @@ export default {
             this.error = e.response.data.detail
           }
         })
+        .catch((e) => {
+          this.error = e.response?.data?.detail || e.message
+        })
     },
   },
 }

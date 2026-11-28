@@ -77,9 +77,12 @@ export default {
           })
           .catch((e) => {
             this.loading = false
-            if (e.response.data.detail === "Invalid code") {
-              this.errors = ["Invalid code"]
-            }
+            const detail = e.response?.data?.detail
+            this.errors = [
+              detail === "Invalid token"
+                ? "This login has expired, please log in again"
+                : detail || e.message,
+            ]
           })
       }
     },

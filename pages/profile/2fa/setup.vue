@@ -82,10 +82,11 @@
         <li>
           Scan the QR Code or enter the following key into your two-factor
           authenticator app:<br />
-          <code>{{ $auth.user.totp_key }}</code>
+          <code>{{ totpKey }}</code>
           <qrcode
+            v-if="totpUrl"
             :options="{ width: 240 }"
-            :value="$auth.user.totp_url"
+            :value="totpUrl"
             tag="v-img"
             class="py-3 d-flex justify-start"
           />
@@ -95,7 +96,13 @@
           Enter the code in the confirmation box below.
         </li>
       </ol>
-      <v-form @submit.prevent="verifyCode">
+      <v-form ref="verifyForm" @submit.prevent="verifyCode">
+        <v-text-field
+          v-model="password"
+          label="Password"
+          :rules="[rules.required]"
+          type="password"
+        />
         <v-text-field
           id="tfa_code"
           v-model="code"
@@ -119,24 +126,41 @@ export default {
   data() {
     return {
       code: "",
+      password: "",
+      totpKey: "",
+      totpUrl: "",
       errors: [],
       recoveryCodes: [],
       showSnackbar: false,
+      rules: this.$utils.rules,
     }
+  },
+  mounted() {
+    this.$axios
+      .get("/users/2fa/totp/setup")
+      .then((r) => {
+        this.totpKey = r.data.key
+        this.totpUrl = r.data.url
+      })
+      .catch((e) => {
+        this.errors = [e.response?.data?.detail || e.message]
+      })
   },
   methods: {
     verifyCode() {
+      if (!this.$refs.verifyForm.validate()) return
       this.errors = []
       this.$axios
-        .post("/users/2fa/totp/verify", { code: this.code })
+        .post("/users/2fa/totp/verify", {
+          code: this.code,
+          password: this.password,
+        })
         .then((r) => {
           this.recoveryCodes = r.data
           this.$auth.fetchUser()
         })
         .catch((e) => {
-          if (e.response.data.detail === "Invalid code") {
-            this.errors = ["Invalid code"]
-          }
+          this.errors = [e.response?.data?.detail || e.message]
         })
     },
     copyCodes() {
