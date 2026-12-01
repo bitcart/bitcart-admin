@@ -24,99 +24,125 @@
     </div>
     <div v-else>
       <h1>Enable Authenticator</h1>
-      <p>To use an authenticator app go through the following steps:</p>
-      <ol>
-        <li>
-          Download a two-factor authenticator app like …
-          <ul>
-            <li>
-              Authy for
-              <a
-                href="https://play.google.com/store/apps/details?id=com.authy.authy"
-                rel="noreferrer noopener"
-                target="_blank"
-                >Android</a
-              >
-              or
-              <a
-                href="https://apps.apple.com/us/app/authy/id494168017"
-                rel="noreferrer noopener"
-                target="_blank"
-                >iOS</a
-              >
-            </li>
-            <li>
-              Microsoft Authenticator for
-              <a
-                href="https://play.google.com/store/apps/details?id=com.azure.authenticator"
-                rel="noreferrer noopener"
-                target="_blank"
-                >Android</a
-              >
-              or
-              <a
-                href="https://apps.apple.com/us/app/microsoft-authenticator/id983156458"
-                rel="noreferrer noopener"
-                target="_blank"
-                >iOS</a
-              >
-            </li>
-            <li>
-              Google Authenticator for
-              <a
-                href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2"
-                rel="noreferrer noopener"
-                target="_blank"
-                >Android</a
-              >
-              or
-              <a
-                href="https://apps.apple.com/us/app/google-authenticator/id388497605"
-                rel="noreferrer noopener"
-                target="_blank"
-                >iOS</a
-              >
-            </li>
-          </ul>
-        </li>
-        <li>
-          Scan the QR Code or enter the following key into your two-factor
-          authenticator app:<br />
-          <code>{{ totpKey }}</code>
-          <qrcode
-            v-if="totpUrl"
-            :options="{ width: 240 }"
-            :value="totpUrl"
-            tag="v-img"
-            class="py-3 d-flex justify-start"
+      <v-progress-circular
+        v-if="loading"
+        indeterminate
+        color="primary"
+        class="my-4"
+      />
+      <div v-else-if="setupError">
+        <v-alert type="error" text>{{ setupError }}</v-alert>
+        <p v-if="verificationSent" class="green--text">
+          Verification email sent
+        </p>
+        <p v-if="verificationError" class="error--text">
+          {{ verificationError }}
+        </p>
+        <v-btn
+          v-if="needsVerification"
+          color="primary"
+          :loading="sendingVerification"
+          @click="resendVerificationEmail"
+          >Re-send verification email</v-btn
+        >
+        <v-btn text to="/profile">Back to profile</v-btn>
+      </div>
+      <template v-else>
+        <p>To use an authenticator app go through the following steps:</p>
+        <ol>
+          <li>
+            Download a two-factor authenticator app like …
+            <ul>
+              <li>
+                Authy for
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.authy.authy"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >Android</a
+                >
+                or
+                <a
+                  href="https://apps.apple.com/us/app/authy/id494168017"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >iOS</a
+                >
+              </li>
+              <li>
+                Microsoft Authenticator for
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.azure.authenticator"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >Android</a
+                >
+                or
+                <a
+                  href="https://apps.apple.com/us/app/microsoft-authenticator/id983156458"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >iOS</a
+                >
+              </li>
+              <li>
+                Google Authenticator for
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >Android</a
+                >
+                or
+                <a
+                  href="https://apps.apple.com/us/app/google-authenticator/id388497605"
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  >iOS</a
+                >
+              </li>
+            </ul>
+          </li>
+          <li>
+            Scan the QR Code or enter the following key into your two-factor
+            authenticator app:<br />
+            <code>{{ totpKey }}</code>
+            <qrcode
+              v-if="totpUrl"
+              :options="{ width: 240 }"
+              :value="totpUrl"
+              tag="v-img"
+              class="py-3 d-flex justify-start"
+            />
+          </li>
+          <li>
+            Your two-factor authenticator app will provide you with a unique
+            code. Enter the code in the confirmation box below.
+          </li>
+        </ol>
+        <v-form ref="verifyForm" @submit.prevent="verifyCode">
+          <v-text-field
+            v-model="password"
+            label="Password"
+            :rules="[rules.required]"
+            type="password"
           />
-        </li>
-        <li>
-          Your two-factor authenticator app will provide you with a unique code.
-          Enter the code in the confirmation box below.
-        </li>
-      </ol>
-      <v-form ref="verifyForm" @submit.prevent="verifyCode">
-        <v-text-field
-          v-model="password"
-          label="Password"
-          :rules="[rules.required]"
-          type="password"
-        />
-        <v-text-field
-          id="tfa_code"
-          v-model="code"
-          label="Verification code"
-          :error-messages="errors"
-          class="pb-2"
-          type="text"
-          name="tfa_code"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="one-time-code"
-        />
-        <v-btn color="primary" type="submit">Verify</v-btn>
-      </v-form>
+          <v-text-field
+            id="tfa_code"
+            v-model="code"
+            label="Verification code"
+            :error-messages="errors"
+            class="pb-2"
+            type="text"
+            name="tfa_code"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            autocomplete="one-time-code"
+            @input="errors = []"
+          />
+          <v-btn color="primary" type="submit">Verify</v-btn>
+        </v-form>
+      </template>
     </div>
   </div>
 </template>
@@ -130,6 +156,12 @@ export default {
       totpKey: "",
       totpUrl: "",
       errors: [],
+      loading: true,
+      setupError: "",
+      needsVerification: false,
+      sendingVerification: false,
+      verificationSent: false,
+      verificationError: "",
       recoveryCodes: [],
       showSnackbar: false,
       rules: this.$utils.rules,
@@ -143,10 +175,30 @@ export default {
         this.totpUrl = r.data.url
       })
       .catch((e) => {
-        this.errors = [e.response?.data?.detail || e.message]
+        this.setupError = e.response?.data?.detail || e.message
+        this.needsVerification = e.response?.status === 403
+      })
+      .finally(() => {
+        this.loading = false
       })
   },
   methods: {
+    resendVerificationEmail() {
+      this.sendingVerification = true
+      this.verificationSent = false
+      this.verificationError = ""
+      this.$axios
+        .post("/users/verify", { email: this.$auth.user.email })
+        .then(() => {
+          this.verificationSent = true
+        })
+        .catch((e) => {
+          this.verificationError = e.response?.data?.detail || e.message
+        })
+        .finally(() => {
+          this.sendingVerification = false
+        })
+    },
     verifyCode() {
       if (!this.$refs.verifyForm.validate()) return
       this.errors = []
