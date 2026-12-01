@@ -167,6 +167,10 @@ export default {
         this.$axios
           .post("/users/verify/finalize?add_token=true", { code: this.otpCode })
           .then((r) => {
+            if (!r.data.token) {
+              this.$router.push("/login")
+              return
+            }
             this.$auth.setUserToken(r.data.token)
             this.$auth.fetchUser().then((r) => {
               this.$store.dispatch("fetchServices")

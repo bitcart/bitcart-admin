@@ -22,6 +22,14 @@
         </v-card>
       </v-col>
     </v-row>
+    <v-form ref="passwordForm" @submit.prevent>
+      <v-text-field
+        v-model="password"
+        label="Password"
+        :rules="[rules.required]"
+        type="password"
+      />
+    </v-form>
     <v-alert v-if="errorText" type="error" v-text="errorText" />
     <v-text-field v-model="deviceName" label="Device name" />
     <v-btn color="primary" @click="register">Register</v-btn>
@@ -37,11 +45,14 @@ export default {
   data() {
     return {
       deviceName: "",
+      password: "",
       errorText: "",
+      rules: this.$utils.rules,
     }
   },
   methods: {
     register() {
+      if (!this.$refs.passwordForm.validate()) return
       if (
         window.PublicKeyCredential === undefined ||
         typeof window.PublicKeyCredential !== "function" ||
@@ -57,6 +68,7 @@ export default {
       this.$axios
         .post("/users/2fa/fido2/register/begin", {
           auth_host: window.location.hostname,
+          password: this.password,
         })
         .then(async (r) => {
           const options = parseCreationOptionsFromJSON(r.data)
@@ -80,11 +92,17 @@ export default {
           }
           await this.$auth.fetchUser()
         })
+        .catch((e) => {
+          this.errorText = e.response?.data?.detail || e.message
+        })
     },
     removeDevice(id) {
+      if (!this.$refs.passwordForm.validate()) return
+      this.errorText = ""
       this.$axios
-        .delete("/users/2fa/fido2/" + id)
+        .delete("/users/2fa/fido2/" + id, { data: { password: this.password } })
         .then((r) => {
+          this.password = ""
           this.$auth.fetchUser()
         })
         .catch((e) => {

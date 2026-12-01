@@ -66,9 +66,17 @@
     >
       Setup 2FA
     </v-btn>
-    <v-btn v-else color="error" class="my-2" @click="disable2FA">
-      Disable 2FA
-    </v-btn>
+    <v-form v-else ref="disable2FAForm" @submit.prevent="disable2FA">
+      <v-text-field
+        v-model="disable2FAPassword"
+        label="Password"
+        :rules="[rules.required]"
+        :error-messages="disable2FAErrors"
+        type="password"
+        @input="disable2FAErrors = []"
+      />
+      <v-btn color="error" class="my-2" type="submit"> Disable 2FA </v-btn>
+    </v-form>
     <v-btn to="/profile/2fa/fido2" color="primary">FIDO2 Devices</v-btn>
     <div>
       <PolicySetting
@@ -104,6 +112,8 @@ export default {
       new_password: "",
       new_password2: "",
       logoutAll: false,
+      disable2FAPassword: "",
+      disable2FAErrors: [],
       changePassword: {
         loading: false,
         error: false,
@@ -139,9 +149,16 @@ export default {
         .then((r) => this.$store.dispatch("syncStats", false))
     },
     disable2FA() {
-      this.$axios.post("/users/2fa/disable").then((r) => {
-        this.$auth.fetchUser()
-      })
+      if (!this.$refs.disable2FAForm.validate()) return
+      this.$axios
+        .post("/users/2fa/disable", { password: this.disable2FAPassword })
+        .then((r) => {
+          this.disable2FAPassword = ""
+          this.$auth.fetchUser()
+        })
+        .catch((e) => {
+          this.disable2FAErrors = [e.response.data.detail]
+        })
     },
     resendVerificationEmail() {
       this.loading = true
