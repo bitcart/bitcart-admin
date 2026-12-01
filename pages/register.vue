@@ -165,7 +165,10 @@ export default {
         this.detail = ""
         this.error = false
         this.$axios
-          .post("/users/verify/finalize?add_token=true", { code: this.otpCode })
+          .post("/users/verify/finalize?add_token=true", {
+            code: this.otpCode,
+            password: this.password,
+          })
           .then((r) => {
             if (!r.data.token) {
               this.$router.push("/login")
