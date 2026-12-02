@@ -541,15 +541,18 @@ export default {
     },
     editedHeaders() {
       return this.headers.map((x) => {
-        if (x.rules && !x.rules.some((y) => typeof y === "undefined")) {
+        const rules = this.editMode && x.editRules ? x.editRules : x.rules
+        const hint = this.editMode && x.editHint ? x.editHint : x.hint
+        if (rules && !rules.some((y) => typeof y === "undefined")) {
           return {
             ...x,
-            rules: x.rules.map((y) => {
+            hint,
+            rules: rules.map((y) => {
               return this.rules[y]
             }),
           }
         } else {
-          return { ...x, rules: [] }
+          return { ...x, hint, rules: [] }
         }
       })
     },
