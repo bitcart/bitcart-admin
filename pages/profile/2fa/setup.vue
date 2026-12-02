@@ -125,7 +125,9 @@
             v-model="password"
             label="Password"
             :rules="[rules.required]"
+            :error-messages="passwordErrors"
             type="password"
+            @input="passwordErrors = []"
           />
           <v-text-field
             id="tfa_code"
@@ -156,6 +158,7 @@ export default {
       totpKey: "",
       totpUrl: "",
       errors: [],
+      passwordErrors: [],
       loading: true,
       setupError: "",
       needsVerification: false,
@@ -202,6 +205,7 @@ export default {
     verifyCode() {
       if (!this.$refs.verifyForm.validate()) return
       this.errors = []
+      this.passwordErrors = []
       this.$axios
         .post("/users/2fa/totp/verify", {
           code: this.code,
@@ -212,7 +216,9 @@ export default {
           this.$auth.fetchUser()
         })
         .catch((e) => {
-          this.errors = [e.response?.data?.detail || e.message]
+          const detail = e.response?.data?.detail || e.message
+          if (detail === "Invalid password") this.passwordErrors = [detail]
+          else this.errors = [detail]
         })
     },
     copyCodes() {
