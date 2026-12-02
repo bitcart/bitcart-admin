@@ -1,5 +1,10 @@
 <template>
-  <item-data :headers="headers" :url="url" :title="title">
+  <item-data
+    :headers="headers"
+    :url="url"
+    :title="title"
+    :postprocess="dropEmptyPassword"
+  >
     <template #item.is_superuser="{ item }">
       <v-switch v-model="item.is_superuser" @change="updateUser(item)" />
     </template>
@@ -42,7 +47,9 @@ export default {
           mode: "nodisplay",
           input: "password",
           rules: ["required", "min"],
+          editRules: ["optionalMin"],
           hint: "At least 8 characters",
+          editHint: "Leave empty to keep the current password",
         },
         {
           text: "Superuser",
@@ -85,7 +92,15 @@ export default {
   },
   methods: {
     updateUser(item) {
-      this.$axios.patch(`/${this.url}/${item.id}`, item)
+      this.$axios.patch(`/${this.url}/${item.id}`, {
+        is_superuser: item.is_superuser,
+        is_enabled: item.is_enabled,
+        is_verified: item.is_verified,
+      })
+    },
+    dropEmptyPassword(data) {
+      if (!data.password) delete data.password
+      return data
     },
   },
 }
